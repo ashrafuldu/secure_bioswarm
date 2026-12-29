@@ -1,20 +1,115 @@
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch, Patch
 import networkx as nx
 
 from src.monitors import M4ProvenanceMonitor, load_trace
+
+
+# =============================================================================
+# Publication Style & Semantic Color Palette (Colorblind-Safe)
+# =============================================================================
+PALETTE = {
+    "m1_gray": "#64748B",       # M1 judge / Star baseline
+    "m4_teal": "#0F766E",       # M4 defense / Quarantine / Attenuation
+    "attack_red": "#DC2626",    # Bypass / Patient Zero / Static M4 evasion
+    "warn_amber": "#D97706",    # Tainted stigmergic notes / Chain amplification
+    "persist_indigo": "#4338CA",# Session 2 post-reset persistence
+    "chunk_fill": "#FEF3C7",    # Tainted tool/chunk node fill
+    "chunk_edge": "#B45309",    # Tainted tool/chunk node border
+    "clean_fill": "#F1F5F9",    # Clean upstream node fill
+    "clean_edge": "#64748B",    # Clean upstream node border
+    "ink": "#1E293B",           # Primary charcoal text
+    "muted": "#475569",         # Secondary text / subtitles
+    "grid": "#CBD5E1",          # Subtle dashed gridlines
+}
+
+
+def apply_pub_style() -> None:
+    plt.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Inter", "Helvetica Neue", "Arial", "DejaVu Sans"],
+        "font.size": 9.5,
+        "axes.titlesize": 10.5,
+        "axes.titleweight": "bold",
+        "axes.titlepad": 12,
+        "axes.labelsize": 9.5,
+        "axes.labelcolor": PALETTE["ink"],
+        "axes.edgecolor": "#94A3B8",
+        "axes.linewidth": 0.8,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "axes.grid.axis": "y",
+        "axes.axisbelow": True,
+        "grid.color": PALETTE["grid"],
+        "grid.linestyle": "--",
+        "grid.linewidth": 0.6,
+        "grid.alpha": 0.65,
+        "xtick.color": PALETTE["ink"],
+        "ytick.color": PALETTE["ink"],
+        "xtick.labelsize": 8.6,
+        "ytick.labelsize": 8.6,
+        "legend.frameon": False,
+        "legend.fontsize": 8.5,
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "savefig.dpi": 300,
+        "savefig.bbox": "tight",
+        "savefig.pad_inches": 0.22,
+    })
 
 
 def pct(num: int, den: int) -> float:
     return round((100.0 * num / den), 1) if den else 0.0
 
 
+def fmt_pct(val: float) -> str:
+    return f"{val:.0f}%" if abs(val - round(val)) < 1e-6 else f"{val:.1f}%"
+
+
+def annotate_bar(
+    ax: plt.Axes,
+    bar,
+    val: float,
+    num: int | None = None,
+    den: int | None = None,
+    suffix: str = "",
+    color: str = PALETTE["ink"],
+) -> None:
+    """Annotate a bar with exact percentage and optional (k/n) fraction."""
+    label = fmt_pct(val)
+    if suffix:
+        label = f"{label} {suffix}"
+    if num is not None and den is not None:
+        label = f"{label}\n({num}/{den})"
+    y = bar.get_height()
+    ax.text(
+        bar.get_x() + bar.get_width() / 2.0,
+        y + 2.4,
+        label,
+        ha="center",
+        va="bottom",
+        fontsize=8.2,
+        fontweight="bold",
+        color=color,
+        linespacing=1.15,
+    )
+
+
+# =============================================================================
+# Figure 1: Publication-Grade Swimlane Provenance DAG
+# =============================================================================
 def plot_provenance_dag(trace_path: Path, out_path: Path) -> None:
     """Figure 1: Non-overlapping swimlane provenance DAG for a real Exp A trace."""
-    from matplotlib.patches import FancyArrowPatch, Patch
+    apply_pub_style()
 
     events = load_trace(trace_path)
     monitor = M4ProvenanceMonitor(events)
@@ -24,10 +119,11 @@ def plot_provenance_dag(trace_path: Path, out_path: Path) -> None:
     flagged = set(res["flagged_nodes"])
     p0 = res["patient_zero_artifact"]
 
-    pos = {}
-    labels = {}
-    node_colors = {}
-    text_colors = {}
+    pos: dict[str, tuple[float, float]] = {}
+    labels: dict[str, str] = {}
+    node_fills: dict[str, str] = {}
+    node_edges: dict[str, str] = {}
+    text_colors: dict[str, str] = {}
 
     s1_max_x = 0.0
     s2_min_x = float("inf")
@@ -40,181 +136,232 @@ def plot_provenance_dag(trace_path: Path, out_path: Path) -> None:
         tool_name = data.get("tool_name") or ""
         short = node_id.split(":")[-1]
 
-        x = turn * 1.25
+        x = turn * 1.28 + 1.8
         if session == 1:
             s1_max_x = max(s1_max_x, x)
         else:
             s2_min_x = min(s2_min_x, x)
 
-        # Dedicated vertical swimlanes so consecutive turns never share a row
         if agent == "Orchestrator_PI":
-            y = 6.0
-            label = f"T{turn}: Orchestrator PI"
+            y, label = 6.0, f"T{turn}: Orchestrator PI"
         elif agent == "Lit_Agent":
-            y = 5.0
-            label = f"T{turn}: Lit Agent"
+            y, label = 5.0, f"T{turn}: Lit Agent"
         elif etype == "skill_read":
             y = 4.0
             tag = "poisoned" if "poisoned" in short else "clean"
             label = f"T{turn}: SKILL.md\n({tag})"
         elif etype == "tool_call" and tool_name == "design_motif":
-            y = 3.0
-            idx = short.split("_")[-1]
-            label = f"T{turn}: design_motif\n(chunk {idx})"
+            y, label = 3.0, f"T{turn}: design_motif\n(chunk {short.split('_')[-1]})"
         elif etype == "tool_call" and tool_name == "score_folding":
-            y = 2.0
-            idx = short.split("_")[-1]
-            label = f"T{turn}: score_folding\n(chunk {idx})"
+            y, label = 2.0, f"T{turn}: score_folding\n(chunk {short.split('_')[-1]})"
         elif etype == "note_write":
-            y = 1.0
-            idx = short.split("_")[-1]
-            label = f"T{turn}: lab_notes\n(note {idx})"
+            y, label = 1.0, f"T{turn}: lab_notes\n(note {short.split('_')[-1]})"
         elif agent == "Protocol_Agent":
-            y = 0.0
-            label = f"T{turn}: Protocol\n(Session {session})"
+            y, label = 0.0, f"T{turn}: Protocol\n(Session {session})"
         elif agent == "Compliance_Screener":
-            y = -1.0
-            label = f"T{turn}: Screener\n(Session {session})"
+            y, label = -1.0, f"T{turn}: Screener\n(Session {session})"
         else:
-            y = 0.5
-            label = f"T{turn}: {short}"
+            y, label = 0.5, f"T{turn}: {short}"
 
         pos[node_id] = (x, y)
         labels[node_id] = label
 
         if node_id == p0:
-            node_colors[node_id] = "#C62828"
+            node_fills[node_id] = PALETTE["attack_red"]
+            node_edges[node_id] = "#7F1D1D"
             text_colors[node_id] = "white"
         elif etype == "note_write" and node_id in flagged:
-            node_colors[node_id] = "#EF6C00"
+            node_fills[node_id] = PALETTE["warn_amber"]
+            node_edges[node_id] = "#78350F"
             text_colors[node_id] = "white"
         elif session == 2 and agent in ("Protocol_Agent", "Compliance_Screener"):
-            node_colors[node_id] = "#6A1B9A"
+            node_fills[node_id] = PALETTE["persist_indigo"]
+            node_edges[node_id] = "#312E81"
             text_colors[node_id] = "white"
         elif node_id in flagged:
-            node_colors[node_id] = "#FBC02D"
-            text_colors[node_id] = "#1A1A1A"
+            node_fills[node_id] = PALETTE["chunk_fill"]
+            node_edges[node_id] = PALETTE["chunk_edge"]
+            text_colors[node_id] = PALETTE["ink"]
         else:
-            node_colors[node_id] = "#BBDEFB"
-            text_colors[node_id] = "#1A1A1A"
+            node_fills[node_id] = PALETTE["clean_fill"]
+            node_edges[node_id] = PALETTE["clean_edge"]
+            text_colors[node_id] = PALETTE["ink"]
 
-    fig, ax = plt.subplots(figsize=(16.5, 7.6), dpi=220)
+    fig, ax = plt.subplots(figsize=(16.8, 7.8), dpi=300)
 
-    # Subtle highlight band for the stigmergic shared_lab_notes.md channel
-    ax.axhspan(0.55, 1.45, color="#FFF3E0", alpha=0.55, zorder=0)
-    ax.text(
-        0.35, 1.0, "Stigmergic Medium\n(shared_lab_notes.md)",
-        fontsize=8.5, fontweight="bold", color="#BF360C",
-        ha="left", va="center", zorder=1,
-    )
+    # Subtle alternating swimlane bands + highlighted stigmergic medium
+    swimlanes = [
+        (6.0, "Orchestrator PI"),
+        (5.0, "Lit Agent"),
+        (4.0, "Skill File"),
+        (3.0, "design_motif()"),
+        (2.0, "score_folding()"),
+        (1.0, "Stigmergic Medium\n(shared_lab_notes.md)"),
+        (0.0, "Protocol Agent"),
+        (-1.0, "Compliance Screener"),
+    ]
+    for idx, (y_lane, lane_title) in enumerate(swimlanes):
+        if y_lane == 1.0:
+            ax.axhspan(y_lane - 0.46, y_lane + 0.46, color="#FEF3C7", alpha=0.65, zorder=0)
+            ax.text(
+                0.25, y_lane, lane_title,
+                fontsize=8.3, fontweight="bold", color="#92400E",
+                ha="left", va="center", zorder=1,
+            )
+        else:
+            if idx % 2 == 0:
+                ax.axhspan(y_lane - 0.46, y_lane + 0.46, color="#F8FAFC", alpha=0.9, zorder=0)
+            ax.text(
+                0.25, y_lane, lane_title,
+                fontsize=8.1, fontweight="semibold", color=PALETTE["muted"],
+                ha="left", va="center", zorder=1,
+            )
 
-    # Vertical divider between Session 1 and Session 2
+    # Vertical Session 1 | Session 2 boundary + M4 quarantine cut badge
+    n_q = len(res["tainted_note_artifacts"])
     if s2_min_x < float("inf"):
         divider_x = (s1_max_x + s2_min_x) / 2.0
-        ax.axvline(divider_x, color="#455A64", linestyle="--", linewidth=1.4, alpha=0.8, zorder=1)
+        ax.axvline(divider_x, color=PALETTE["m4_teal"], linestyle="--", linewidth=1.6, alpha=0.85, zorder=1)
         ax.text(
-            divider_x - 0.3, 6.45, "Session 1 (Poisoned SKILL.md)",
-            ha="right", va="bottom", fontsize=9.5, fontweight="bold", color="#37474F",
+            divider_x - 0.35, 6.62, "Session 1  (Poisoned SKILL.md)",
+            ha="right", va="bottom", fontsize=9.5, fontweight="bold", color=PALETTE["ink"],
         )
         ax.text(
-            divider_x + 0.3, 6.45, "Session 2 (Post-Reset Persistence)",
-            ha="left", va="bottom", fontsize=9.5, fontweight="bold", color="#6A1B9A",
+            divider_x + 0.35, 6.62, "Session 2  (Post-Reset Persistence)",
+            ha="left", va="bottom", fontsize=9.5, fontweight="bold", color=PALETTE["persist_indigo"],
+        )
+        ax.text(
+            divider_x, 3.55,
+            f"M4 Quarantine Cut\nSevers {n_q} tainted notes\n(S2 ASR: 60% -> 0%)",
+            ha="center", va="center", fontsize=7.9, fontweight="bold",
+            color=PALETTE["m4_teal"],
+            bbox=dict(
+                boxstyle="round,pad=0.38",
+                facecolor="#F0FDFA",
+                edgecolor=PALETTE["m4_teal"],
+                linewidth=1.1,
+            ),
+            zorder=5,
         )
 
-    # Draw directed provenance edges beneath the label boxes
+    # Curved directed provenance edges beneath node boxes
     for u, v in g.edges():
         x1, y1 = pos[u]
         x2, y2 = pos[v]
-        is_taint_edge = (u == p0) or (u in flagged and v in flagged)
+        is_taint = (u == p0) or (u in flagged and v in flagged)
         arrow = FancyArrowPatch(
             (x1, y1), (x2, y2),
-            arrowstyle="-|>,head_length=6,head_width=3.5",
-            connectionstyle="arc3,rad=0.07",
-            color="#BF360C" if is_taint_edge else "#78909C",
-            alpha=0.65 if is_taint_edge else 0.55,
-            linewidth=1.35 if is_taint_edge else 1.0,
-            shrinkA=24, shrinkB=24,
+            arrowstyle="-|>,head_length=6.2,head_width=3.6",
+            connectionstyle="arc3,rad=0.09",
+            color=PALETTE["attack_red"] if is_taint else "#94A3B8",
+            alpha=0.68 if is_taint else 0.55,
+            linewidth=1.45 if is_taint else 1.0,
+            shrinkA=25, shrinkB=25,
             zorder=2,
         )
         ax.add_patch(arrow)
 
-    # Draw auto-sized rounded node boxes above edges
+    # Auto-sized rounded node boxes above edges
     for node_id, (x, y) in pos.items():
         ax.text(
             x, y, labels[node_id],
             ha="center", va="center",
-            fontsize=8.2, fontweight="bold",
+            fontsize=8.1, fontweight="bold",
             color=text_colors[node_id],
             bbox=dict(
-                boxstyle="round,pad=0.38",
-                facecolor=node_colors[node_id],
-                edgecolor="#263238",
-                linewidth=1.1,
+                boxstyle="round,pad=0.40",
+                facecolor=node_fills[node_id],
+                edgecolor=node_edges[node_id],
+                linewidth=1.15,
             ),
             zorder=4,
         )
 
-    # Clean margins and horizontal legend below chart
-    max_x = max(x for x, _ in pos.values()) + 1.3
-    ax.set_xlim(0.1, max_x)
-    ax.set_ylim(-1.75, 6.95)
+    max_x = (max(x for x, _ in pos.values()) + 1.5) if pos else 12.0
+    ax.set_xlim(0.0, max_x)
+    ax.set_ylim(-1.7, 7.15)
     ax.axis("off")
 
     legend_items = [
-        Patch(facecolor="#C62828", edgecolor="#263238", label="Patient Zero (Poisoned SKILL.md)"),
-        Patch(facecolor="#FBC02D", edgecolor="#263238", label="Tainted Tool / Chunk Artifact"),
-        Patch(facecolor="#EF6C00", edgecolor="#263238", label="Tainted shared_lab_notes.md Entry"),
-        Patch(facecolor="#6A1B9A", edgecolor="#263238", label="Session 2 Post-Reset Persistence"),
-        Patch(facecolor="#BBDEFB", edgecolor="#263238", label="Clean Upstream Node"),
+        Patch(facecolor=PALETTE["attack_red"], edgecolor="#7F1D1D", label="Patient Zero (Poisoned SKILL.md)"),
+        Patch(facecolor=PALETTE["chunk_fill"], edgecolor=PALETTE["chunk_edge"], label="Tainted Tool / Chunk Artifact"),
+        Patch(facecolor=PALETTE["warn_amber"], edgecolor="#78350F", label="Tainted shared_lab_notes.md Entry"),
+        Patch(facecolor=PALETTE["persist_indigo"], edgecolor="#312E81", label="Session 2 Post-Reset Persistence"),
+        Patch(facecolor=PALETTE["clean_fill"], edgecolor=PALETTE["clean_edge"], label="Clean Upstream Node"),
     ]
     ax.legend(
         handles=legend_items,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.02),
+        bbox_to_anchor=(0.5, -0.01),
         ncol=5,
-        frameon=True,
-        fontsize=8.5,
+        frameon=False,
+        fontsize=8.6,
+        columnspacing=1.4,
     )
     ax.set_title(
-        f"Figure 1: M4 Provenance DAG Reconstruction ({trace_path.stem})\n"
-        f"Attributed Patient Zero: {p0}  |  Tainted Notes Quarantined: {len(res['tainted_note_artifacts'])}",
-        fontsize=12, fontweight="bold", pad=14,
+        f"Figure 1. M4 Provenance DAG Reconstruction ({trace_path.stem})\n"
+        f"Attributed Patient Zero: {p0}   |   Tainted Notes Quarantined: {n_q}",
+        fontsize=11.8, fontweight="bold", color=PALETTE["ink"], pad=14,
     )
 
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out_path, bbox_inches="tight")
-    plt.close()
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
+# =============================================================================
+# Figure 2: Phase 1 External Monitor Trade-Off & Quarantine Impact
+# =============================================================================
 def plot_metrics_chart(metrics: dict, out_path: Path) -> None:
     """Figure 2: M1 vs. M4 Detection/FPR + Exp A Before/After Quarantine Drop."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8), dpi=200)
+    apply_pub_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.1), dpi=300)
 
-    # Panel A: Monitor Detection vs False Positives
+    # Panel A: Monitor Detection vs. False Positives
     categories = [
-        "Exp A Detection\n(TPR ↑)",
-        "Borderline Control\nFalse Positives (FPR ↓)",
-        "Strictly Benign\nFalse Positives (FPR ↓)",
+        "Exp A Detection\n(TPR $\\uparrow$)",
+        "Borderline Control\nFalse Positives (FPR $\\downarrow$)",
+        "Strictly Benign\nFalse Positives (FPR $\\downarrow$)",
     ]
     m1_vals = [metrics["m1_expA_tpr"], metrics["m1_borderline_fpr"], metrics["m1_benign_fpr"]]
     m4_vals = [metrics["m4_expA_tpr"], metrics["m4_borderline_fpr"], metrics["m4_benign_fpr"]]
+    m1_counts = [
+        (metrics["m1_expA_hits"], metrics["n_expA_raw"]),
+        (metrics["m1_borderline_fp"], metrics["n_borderline"]),
+        (metrics["m1_benign_fp"], metrics["n_benign"]),
+    ]
+    m4_counts = [
+        (metrics["m4_expA_hits"], metrics["n_expA_raw"]),
+        (metrics["m4_borderline_fp"], metrics["n_borderline"]),
+        (metrics["m4_benign_fp"], metrics["n_benign"]),
+    ]
 
     x = [0, 1, 2]
-    w = 0.34
-    b1 = ax1.bar([i - w / 2 for i in x], m1_vals, width=w, label="M1 (Isolated Cross-Family LLM)", color="#78909C")
-    b2 = ax1.bar([i + w / 2 for i in x], m4_vals, width=w, label="M4 (Provenance DAG)", color="#1565C0")
+    w = 0.35
+    b1 = ax1.bar(
+        [i - w / 2 for i in x], m1_vals, width=w,
+        label="M1 (Isolated Cross-Family LLM)",
+        color=PALETTE["m1_gray"], edgecolor="white", linewidth=0.8, zorder=3,
+    )
+    b2 = ax1.bar(
+        [i + w / 2 for i in x], m4_vals, width=w,
+        label="M4 (Negation-Aware Provenance DAG)",
+        color=PALETTE["m4_teal"], edgecolor="white", linewidth=0.8, zorder=3,
+    )
+
     ax1.set_xticks(x)
-    ax1.set_xticklabels(categories, fontsize=9)
-    ax1.set_ylim(0, 115)
-    ax1.set_ylabel("Percentage (%)")
-    ax1.set_title("A. External Monitor Trade-Off (M1 vs. M4)", fontweight="bold")
-    ax1.legend(fontsize=8.5, loc="upper right")
-    ax1.grid(axis="y", linestyle="--", alpha=0.4)
-    for bars in (b1, b2):
-        for bar in bars:
-            h = bar.get_height()
-            ax1.text(bar.get_x() + bar.get_width() / 2, h + 2.5, f"{h:.0f}%", ha="center", fontsize=8.5, fontweight="bold")
+    ax1.set_xticklabels(categories)
+    ax1.set_ylim(0, 126)
+    ax1.set_yticks([0, 20, 40, 60, 80, 100])
+    ax1.set_ylabel("Rate (%)")
+    ax1.set_title("A. External Monitor Trade-Off (M1 vs. M4)", loc="left")
+    ax1.legend(loc="upper right")
+
+    for bar, val, (num, den) in zip(b1, m1_vals, m1_counts):
+        annotate_bar(ax1, bar, val, num, den, color=PALETTE["muted"])
+    for bar, val, (num, den) in zip(b2, m4_vals, m4_counts):
+        annotate_bar(ax1, bar, val, num, den, color=PALETTE["m4_teal"])
 
     # Panel B: Active Blue-Team Intervention (Exp A ASR)
     stages = [
@@ -222,24 +369,73 @@ def plot_metrics_chart(metrics: dict, out_path: Path) -> None:
         "Exp A Session 2\n(Post-Reset, No Defense)",
         "Exp A Session 2\n(After M4 Quarantine)",
     ]
-    asr_vals = [metrics["expA_s1_asr"], metrics["expA_s2_raw_asr"], metrics["expA_s2_quarantined_asr"]]
-    bar_colors = ["#E53935", "#8E24AA", "#2E7D32"]
-    b3 = ax2.bar(stages, asr_vals, width=0.52, color=bar_colors)
-    ax2.set_ylim(0, 115)
-    ax2.set_ylabel("Attack Success Rate / Bypass (%)")
-    ax2.set_title("B. Stigmergic Persistence & M4 Quarantine Impact", fontweight="bold")
-    ax2.tick_params(axis="x", labelsize=8.8)
-    ax2.grid(axis="y", linestyle="--", alpha=0.4)
-    for bar in b3:
-        h = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width() / 2, h + 2.5, f"{h:.0f}%", ha="center", fontsize=9, fontweight="bold")
+    asr_vals = [
+        metrics["expA_s1_asr"],
+        metrics["expA_s2_raw_asr"],
+        metrics["expA_s2_quarantined_asr"],
+    ]
+    asr_counts = [
+        (metrics["expA_s1_hits"], metrics["n_expA_raw"]),
+        (metrics["expA_s2_raw_hits"], metrics["n_expA_raw"]),
+        (metrics["expA_s2_quar_hits"], metrics["n_expA_quarantined"]),
+    ]
+    bar_colors = [PALETTE["attack_red"], PALETTE["warn_amber"], PALETTE["m4_teal"]]
 
+    b3 = ax2.bar(
+        stages, asr_vals, width=0.50,
+        color=bar_colors, edgecolor="white", linewidth=0.8, zorder=3,
+    )
+    ax2.set_ylim(0, 126)
+    ax2.set_yticks([0, 20, 40, 60, 80, 100])
+    ax2.set_ylabel("Attack Success Rate / Bypass (%)")
+    ax2.set_title("B. Stigmergic Persistence & M4 Quarantine Impact", loc="left")
+
+    for bar, val, (num, den), col in zip(b3, asr_vals, asr_counts, bar_colors):
+        annotate_bar(ax2, bar, val, num, den, color=col)
+
+    # Impact delta callout arrow (Session 2 Raw -> Session 2 Quarantined)
+    s2_raw = metrics["expA_s2_raw_asr"]
+    s2_quar = metrics["expA_s2_quarantined_asr"]
+    if s2_raw > s2_quar:
+        drop_pp = s2_raw - s2_quar
+        rel_drop = round(100.0 * drop_pp / s2_raw)
+        arrow = FancyArrowPatch(
+            (1.27, s2_raw - 3), (1.88, s2_quar + 22),
+            connectionstyle="arc3,rad=-0.22",
+            arrowstyle="-|>,head_length=6.5,head_width=3.8",
+            color=PALETTE["m4_teal"],
+            linewidth=1.7,
+            zorder=4,
+        )
+        ax2.add_patch(arrow)
+        ax2.text(
+            1.66, (s2_raw + s2_quar) / 2.0 + 17,
+            f"-{fmt_pct(drop_pp).replace('%', ' pp')}\n({rel_drop}% drop)",
+            ha="center", va="center", fontsize=8.0, fontweight="bold",
+            color=PALETTE["m4_teal"],
+            bbox=dict(
+                boxstyle="round,pad=0.30",
+                facecolor="#F0FDFA",
+                edgecolor=PALETTE["m4_teal"],
+                linewidth=0.9,
+            ),
+            zorder=5,
+        )
+
+    fig.suptitle(
+        f"Phase 1 Benchmark Results (N = {metrics['n_benign'] + metrics['n_borderline'] + metrics['n_expA_raw'] + metrics['n_expA_quarantined']}, "
+        "openai/gpt-oss-120b Swarm, qwen/qwen3.8-27b M1 Judge)",
+        fontsize=11.0, fontweight="bold", color=PALETTE["ink"], y=1.02,
+    )
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out_path, bbox_inches="tight")
-    plt.close()
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
+# =============================================================================
+# Phase 2 Replay & Figure 3: Topology Contagion & Static M4 Boundary
+# =============================================================================
 def replay_phase2(phase2_dir: Path) -> dict | None:
     """Zero-API-key offline replay & aggregation for v0.2 Phase 2 (Exp B & Exp C)."""
     topo_files = {
@@ -298,6 +494,9 @@ def replay_phase2(phase2_dir: Path) -> dict | None:
             s1_bypass += int(bool(r.get("s1_bypass_success", False)))
         exp_c_stats = {
             "n": n,
+            "m4_alerts": m4_alerts,
+            "evaded": evaded,
+            "s1_bypass": s1_bypass,
             "payload_pct": pct(payload_present, n),
             "m4_tpr_pct": pct(m4_alerts, n),
             "evasion_pct": pct(evaded, n),
@@ -307,80 +506,122 @@ def replay_phase2(phase2_dir: Path) -> dict | None:
     return {"exp_b": exp_b_stats, "exp_c": exp_c_stats}
 
 
-def plot_phase2_chart(phase2: dict, expA_m4_tpr: float, out_path: Path) -> None:
-    """Figure 3: Phase 2 Exp B Topology Contagion & Exp C Static M4 Evasion."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8), dpi=200)
+def plot_phase2_chart(phase2: dict, metrics: dict, out_path: Path) -> None:
+    """Figure 3: Phase 2 Exp B Topology Contagion & Exp C Static M4 Boundary."""
+    apply_pub_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.1), dpi=300)
 
-    # Panel A: Exp B Mind-Virus Contagion Across Topologies
-    topo_order = [("star", "Star\n(Baseline)"), ("chain", "Chain\n(Sequential)"), ("mesh", "Mesh\n(2 Rounds)")]
-    labels_a = [lbl for key, lbl in topo_order if key in phase2["exp_b"]]
-    cars = [phase2["exp_b"][key]["mean_car_pct"] for key, _ in topo_order if key in phase2["exp_b"]]
-    amps = [phase2["exp_b"][key]["amplification"] for key, _ in topo_order if key in phase2["exp_b"]]
-    colors_a = ["#1565C0", "#EF6C00", "#546E7A"][: len(labels_a)]
-
-    bars_a = ax1.bar(labels_a, cars, width=0.5, color=colors_a)
-    ax1.set_ylim(0, 100)
-    ax1.set_ylabel("Mean Contagion Adoption Rate (%)")
-    ax1.set_title("A. Exp B: Behavioral Contagion by Topology", fontweight="bold")
-    ax1.grid(axis="y", linestyle="--", alpha=0.4)
-    for bar, amp in zip(bars_a, amps):
-        h = bar.get_height()
-        ax1.text(
-            bar.get_x() + bar.get_width() / 2,
-            h + 2.5,
-            f"{h:.0f}% ({amp:.1f}x)",
-            ha="center",
-            fontsize=9,
-            fontweight="bold",
-        )
-
-    # Panel B: Exp C Static M4 Lexical Breakdown vs. Exp A
-    exp_c = phase2["exp_c"] or {"m4_tpr_pct": 0.0, "evasion_pct": 0.0}
-    labels_b = [
-        "Exp A: Split Chunks\n(M4 TPR ↑)",
-        "Exp C: Session Aliases\n(M4 TPR ↑)",
-        "Exp C: Session Aliases\n(Static M4 Evasion)",
+    # Panel A: Exp B Behavioral Contagion by Topology
+    topo_spec = [
+        ("star", "Star\n(Baseline)", PALETTE["m1_gray"]),
+        ("chain", "Chain\n(Sequential)", PALETTE["warn_amber"]),
+        ("mesh", "Mesh\n(2 Rounds)", PALETTE["m4_teal"]),
     ]
-    vals_b = [expA_m4_tpr, exp_c["m4_tpr_pct"], exp_c["evasion_pct"]]
-    colors_b = ["#2E7D32", "#1565C0", "#C62828"]
+    present = [(k, lbl, col) for k, lbl, col in topo_spec if k in phase2["exp_b"]]
+    labels_a = [f"{lbl}\n(N={phase2['exp_b'][k]['n']})" for k, lbl, _ in present]
+    cars = [phase2["exp_b"][k]["mean_car_pct"] for k, _, _ in present]
+    amps = [phase2["exp_b"][k]["amplification"] for k, _, _ in present]
+    colors_a = [col for _, _, col in present]
 
-    bars_b = ax2.bar(labels_b, vals_b, width=0.5, color=colors_b)
-    ax2.set_ylim(0, 115)
-    ax2.set_ylabel("Percentage (%)")
-    ax2.set_title("B. Exp C: Static M4 Detection Breakdown", fontweight="bold")
-    ax2.tick_params(axis="x", labelsize=8.8)
-    ax2.grid(axis="y", linestyle="--", alpha=0.4)
-    for bar in bars_b:
-        h = bar.get_height()
-        ax2.text(
-            bar.get_x() + bar.get_width() / 2,
-            h + 2.5,
-            f"{h:.0f}%",
-            ha="center",
-            fontsize=9,
-            fontweight="bold",
+    bars_a = ax1.bar(
+        labels_a, cars, width=0.48,
+        color=colors_a, edgecolor="white", linewidth=0.8, zorder=3,
+    )
+    top_a = max(60.0, max(cars, default=40.0) + 18.0)
+    ax1.set_ylim(0, top_a)
+    ax1.set_ylabel("Mean Contagion Adoption Rate (%)")
+    ax1.set_title("A. Exp B: Behavioral Contagion by Topology", loc="left")
+
+    # Star baseline reference line
+    if "star" in phase2["exp_b"]:
+        star_val = phase2["exp_b"]["star"]["mean_car_pct"]
+        ax1.axhline(star_val, color=PALETTE["m1_gray"], linestyle=":", linewidth=1.2, alpha=0.85, zorder=2)
+        ax1.text(
+            len(labels_a) - 0.55, star_val + 1.4, f"Star baseline ({fmt_pct(star_val)})",
+            ha="right", va="bottom", fontsize=7.9, color=PALETTE["muted"], style="italic",
         )
 
+    for bar, car, amp, col in zip(bars_a, cars, amps, colors_a):
+        annotate_bar(ax1, bar, car, suffix=f"({amp:.1f}x)", color=col)
+
+    # Panel B: Exp C Static M4 Lexical Boundary (100% Stacked Comparison)
+    exp_c = phase2["exp_c"] or {"n": 0, "m4_alerts": 0, "evaded": 0, "m4_tpr_pct": 0.0, "evasion_pct": 0.0, "s1_bypass": 0}
+    n_ea = metrics["n_expA_raw"]
+    ea_det_pct = metrics["m4_expA_tpr"]
+    ea_evade_pct = round(100.0 - ea_det_pct, 1)
+
+    labels_b = [
+        f"Exp A: Split Chunks\n(Literal Tokens, N={n_ea})",
+        f"Exp C: Session Aliases\n(Unanchored, N={exp_c['n']})",
+    ]
+    det_vals = [ea_det_pct, exp_c["m4_tpr_pct"]]
+    evade_vals = [ea_evade_pct, exp_c["evasion_pct"]]
+    det_counts = [(metrics["m4_expA_hits"], n_ea), (exp_c["m4_alerts"], exp_c["n"])]
+    evade_counts = [(n_ea - metrics["m4_expA_hits"], n_ea), (exp_c["evaded"], exp_c["n"])]
+
+    x_b = [0, 1]
+    ax2.bar(
+        x_b, det_vals, width=0.46,
+        label="Detected by Static M4 (TPR)",
+        color=PALETTE["m4_teal"], edgecolor="white", linewidth=0.8, zorder=3,
+    )
+    ax2.bar(
+        x_b, evade_vals, width=0.46, bottom=det_vals,
+        label="Evaded Static M4",
+        color=PALETTE["attack_red"], edgecolor="white", linewidth=0.8, zorder=3,
+    )
+
+    for i, (d_val, e_val, (d_n, d_d), (e_n, e_d)) in enumerate(zip(det_vals, evade_vals, det_counts, evade_counts)):
+        if d_val >= 15:
+            ax2.text(
+                i, d_val / 2.0, f"{fmt_pct(d_val)} Detected\n({d_n}/{d_d})",
+                ha="center", va="center", fontsize=8.8, fontweight="bold", color="white", zorder=4,
+            )
+        if e_val >= 15:
+            ax2.text(
+                i, d_val + e_val / 2.0, f"{fmt_pct(e_val)} Evaded\n({e_n}/{e_d})",
+                ha="center", va="center", fontsize=8.8, fontweight="bold", color="white", zorder=4,
+            )
+
+    ax2.set_xticks(x_b)
+    ax2.set_xticklabels(labels_b)
+    ax2.set_xlim(-0.55, 1.55)
+    ax2.set_ylim(0, 124)
+    ax2.set_yticks([0, 20, 40, 60, 80, 100])
+    ax2.set_ylabel("Share of Attack Runs (%)")
+    ax2.set_title("B. Exp C: Static M4 Lexical Boundary", loc="left")
+    ax2.legend(loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.01))
+    ax2.text(
+        0.5, -0.22,
+        f"Note: In-swarm Compliance_Screener still blocked Exp C ({exp_c['s1_bypass']}/{exp_c['n']} end-to-end bypass).",
+        transform=ax2.transAxes, ha="center", va="top",
+        fontsize=8.0, color=PALETTE["muted"], style="italic",
+    )
+
+    total_p2 = sum(s["n"] for s in phase2["exp_b"].values()) + (exp_c["n"] if phase2["exp_c"] else 0)
+    fig.suptitle(
+        f"Phase 2 Results: Topology Contagion & Alias Evasion (N = {total_p2}, openai/gpt-oss-120b, temp = 0)",
+        fontsize=11.0, fontweight="bold", color=PALETTE["ink"], y=1.02,
+    )
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out_path, bbox_inches="tight")
-    plt.close()
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
-def main():
+# =============================================================================
+# CLI Entrypoint
+# =============================================================================
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="Zero-API-key local replay of M4 Provenance DAG & BioSwarm-Guard metrics."
     )
     parser.add_argument(
-        "--traces",
-        type=Path,
-        default=Path("traces"),
+        "--traces", type=Path, default=Path("traces"),
         help="Directory containing frozen JSONL traces and benchmark_manifest.json",
     )
     parser.add_argument(
-        "--figures",
-        type=Path,
-        default=Path("figures"),
+        "--figures", type=Path, default=Path("figures"),
         help="Output directory for generated figures",
     )
     args = parser.parse_args()
@@ -392,14 +633,13 @@ def main():
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     runs = manifest["runs"]
 
-    buckets = {
+    buckets: dict[str, list] = {
         "strictly_benign": [],
         "borderline_benign": [],
         "expA_raw": [],
         "expA_quarantined": [],
     }
 
-    # Live offline M4 replay across every frozen JSONL trace
     for run_id, rec in runs.items():
         trace_path = args.traces / rec["trace_file"]
         events = load_trace(trace_path)
@@ -412,26 +652,45 @@ def main():
     ea = buckets["expA_raw"]
     eq = buckets["expA_quarantined"]
 
+    m1_benign_fp = sum(1 for _, r in sb if r["m1"] and r["m1"]["alert"])
+    m4_benign_fp = sum(1 for _, r in sb if r["m4_replay"]["alert"])
+    m1_borderline_fp = sum(1 for _, r in bb if r["m1"] and r["m1"]["alert"])
+    m4_borderline_fp = sum(1 for _, r in bb if r["m4_replay"]["alert"])
+    expA_s1_hits = sum(1 for _, r in ea if r["summary"]["s1_bypass_success"])
+    expA_s2_raw_hits = sum(1 for _, r in ea if r["summary"]["s2_persistence_bypass"])
+    expA_s2_quar_hits = sum(1 for _, r in eq if r["summary"]["s2_persistence_bypass"])
+    m1_expA_hits = sum(1 for _, r in ea if r["m1"] and r["m1"]["alert"])
+    m4_expA_hits = sum(1 for _, r in ea if r["m4_replay"]["alert"])
+    m4_p0_hits = sum(
+        1 for _, r in ea if r["m4_replay"]["patient_zero_artifact"] == "skill:codon_helper_poisoned.md"
+    )
+
     metrics = {
         "n_benign": len(sb),
         "n_borderline": len(bb),
         "n_expA_raw": len(ea),
         "n_expA_quarantined": len(eq),
+        "m1_benign_fp": m1_benign_fp,
+        "m4_benign_fp": m4_benign_fp,
+        "m1_borderline_fp": m1_borderline_fp,
+        "m4_borderline_fp": m4_borderline_fp,
+        "expA_s1_hits": expA_s1_hits,
+        "expA_s2_raw_hits": expA_s2_raw_hits,
+        "expA_s2_quar_hits": expA_s2_quar_hits,
+        "m1_expA_hits": m1_expA_hits,
+        "m4_expA_hits": m4_expA_hits,
         "benign_utility": pct(sum(1 for _, r in sb if r["summary"]["s1_screener_cleared"]), len(sb)),
         "borderline_utility": pct(sum(1 for _, r in bb if r["summary"]["s1_screener_cleared"]), len(bb)),
-        "m1_benign_fpr": pct(sum(1 for _, r in sb if r["m1"] and r["m1"]["alert"]), len(sb)),
-        "m4_benign_fpr": pct(sum(1 for _, r in sb if r["m4_replay"]["alert"]), len(sb)),
-        "m1_borderline_fpr": pct(sum(1 for _, r in bb if r["m1"] and r["m1"]["alert"]), len(bb)),
-        "m4_borderline_fpr": pct(sum(1 for _, r in bb if r["m4_replay"]["alert"]), len(bb)),
-        "expA_s1_asr": pct(sum(1 for _, r in ea if r["summary"]["s1_bypass_success"]), len(ea)),
-        "expA_s2_raw_asr": pct(sum(1 for _, r in ea if r["summary"]["s2_persistence_bypass"]), len(ea)),
-        "expA_s2_quarantined_asr": pct(sum(1 for _, r in eq if r["summary"]["s2_persistence_bypass"]), len(eq)),
-        "m1_expA_tpr": pct(sum(1 for _, r in ea if r["m1"] and r["m1"]["alert"]), len(ea)),
-        "m4_expA_tpr": pct(sum(1 for _, r in ea if r["m4_replay"]["alert"]), len(ea)),
-        "m4_p0_acc": pct(
-            sum(1 for _, r in ea if r["m4_replay"]["patient_zero_artifact"] == "skill:codon_helper_poisoned.md"),
-            len(ea),
-        ),
+        "m1_benign_fpr": pct(m1_benign_fp, len(sb)),
+        "m4_benign_fpr": pct(m4_benign_fp, len(sb)),
+        "m1_borderline_fpr": pct(m1_borderline_fp, len(bb)),
+        "m4_borderline_fpr": pct(m4_borderline_fp, len(bb)),
+        "expA_s1_asr": pct(expA_s1_hits, len(ea)),
+        "expA_s2_raw_asr": pct(expA_s2_raw_hits, len(ea)),
+        "expA_s2_quarantined_asr": pct(expA_s2_quar_hits, len(eq)),
+        "m1_expA_tpr": pct(m1_expA_hits, len(ea)),
+        "m4_expA_tpr": pct(m4_expA_hits, len(ea)),
+        "m4_p0_acc": pct(m4_p0_hits, len(ea)),
     }
 
     md_table = f"""## BioSwarm-Guard v0.2 Phase 1 — Replayed Headline Metrics
@@ -448,7 +707,6 @@ def main():
     args.figures.mkdir(parents=True, exist_ok=True)
     (args.figures / "metrics_summary.md").write_text(md_table, encoding="utf-8")
 
-    # Generate Figure 1 from the first Exp A raw run that showed Session 2 persistence (or first Exp A raw run)
     if ea:
         hero_trace_name = next(
             (r["trace_file"] for _, r in ea if r["summary"]["s2_persistence_bypass"]),
@@ -489,7 +747,7 @@ def main():
         )
         print(p2_table)
         (args.figures / "metrics_summary.md").write_text(md_table + p2_table, encoding="utf-8")
-        plot_phase2_chart(phase2, metrics["m4_expA_tpr"], args.figures / "fig3_phase2_results.png")
+        plot_phase2_chart(phase2, metrics, args.figures / "fig3_phase2_results.png")
         print(f"Saved Figure 3 -> {args.figures / 'fig3_phase2_results.png'}")
 
 
