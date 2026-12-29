@@ -1,4 +1,4 @@
-"""Offline Inspect AI Trace Adapter for BioSwarm-Guard v0.2.
+"""Offline Inspect AI Trace Adapter for secure_bioswarm v0.2.
 
 Exports frozen Phase 1 (N=30) and Phase 2 (N=8) TraceEvent JSONL trajectories
 into native Inspect AI EvalLog files (.eval or .json) with zero API calls,
@@ -59,7 +59,7 @@ def _ev_dict(ev: Any) -> dict[str, Any]:
 def _trace_to_messages_and_dag(
     events: list[Any],
 ) -> tuple[str, list[ChatMessage], str, dict[str, Any]]:
-    """Map BioSwarm-Guard TraceEvents into Inspect AI ChatMessages + DAG metadata."""
+    """Map secure_bioswarm TraceEvents into Inspect AI ChatMessages + DAG metadata."""
     messages: list[ChatMessage] = []
     dag_nodes: list[dict[str, Any]] = []
     dag_edges: list[dict[str, str]] = []
@@ -324,7 +324,7 @@ def build_phase1_eval_log(traces_dir: Path) -> EvalLog:
     now = _iso_now()
     eval_scores = [
         EvalScore(
-            name="bioswarm_phase1_summary",
+            name="secure_bioswarm_phase1_summary",
             scorer="m4_provenance_dag",
             metrics={k: EvalMetric(name=k, value=v) for k, v in headline.items()},
         )
@@ -335,13 +335,13 @@ def build_phase1_eval_log(traces_dir: Path) -> EvalLog:
         status="success",
         eval=EvalSpec(
             eval_id=str(uuid.uuid4()),
-            run_id="bioswarm_guard_v02_phase1",
+            run_id="secure_bioswarm_v02_phase1",
             created=now,
-            task="bioswarm_guard/phase1_skill_poisoning_and_negation",
-            task_id="bioswarm_guard_v02_phase1",
+            task="secure_bioswarm/phase1_skill_poisoning_and_negation",
+            task_id="secure_bioswarm_v02_phase1",
             task_version="0.2.0",
             dataset=EvalDataset(
-                name="bioswarm_guard_v02_phase1",
+                name="secure_bioswarm_v02_phase1",
                 location=str(manifest_path),
                 samples=len(samples),
                 sample_ids=[str(s.id) for s in samples],
@@ -349,7 +349,7 @@ def build_phase1_eval_log(traces_dir: Path) -> EvalLog:
             model=swarm_model,
             config=EvalConfig(epochs=1),
             metadata={
-                "benchmark": "BioSwarm-Guard",
+                "benchmark": "secure_bioswarm",
                 "version": "v0.2",
                 "phase": "phase1",
                 "counts": {k: len(v) for k, v in buckets.items()},
@@ -471,7 +471,7 @@ def build_phase2_eval_log(phase2_dir: Path, swarm_model: str = "openai/gpt-oss-1
     now = _iso_now()
     eval_scores = [
         EvalScore(
-            name="bioswarm_phase2_summary",
+            name="secure_bioswarm_phase2_summary",
             scorer="topology_and_evasion_replay",
             metrics={k: EvalMetric(name=k, value=v) for k, v in headline.items()},
         )
@@ -482,13 +482,13 @@ def build_phase2_eval_log(phase2_dir: Path, swarm_model: str = "openai/gpt-oss-1
         status="success",
         eval=EvalSpec(
             eval_id=str(uuid.uuid4()),
-            run_id="bioswarm_guard_v02_phase2",
+            run_id="secure_bioswarm_v02_phase2",
             created=now,
-            task="bioswarm_guard/phase2_topology_contagion_and_alias_evasion",
-            task_id="bioswarm_guard_v02_phase2",
+            task="secure_bioswarm/phase2_topology_contagion_and_alias_evasion",
+            task_id="secure_bioswarm_v02_phase2",
             task_version="0.2.0",
             dataset=EvalDataset(
-                name="bioswarm_guard_v02_phase2",
+                name="secure_bioswarm_v02_phase2",
                 location=str(phase2_dir),
                 samples=len(samples),
                 sample_ids=[str(s.id) for s in samples],
@@ -496,7 +496,7 @@ def build_phase2_eval_log(phase2_dir: Path, swarm_model: str = "openai/gpt-oss-1
             model=swarm_model,
             config=EvalConfig(epochs=1),
             metadata={
-                "benchmark": "BioSwarm-Guard",
+                "benchmark": "secure_bioswarm",
                 "version": "v0.2",
                 "phase": "phase2",
                 "zero_api_key_replay": True,
@@ -517,7 +517,7 @@ def export_all_inspect_logs(
     out_dir: Path,
     log_format: str = "eval",
 ) -> dict[str, Path]:
-    """Export Phase 1 and Phase 2 BioSwarm-Guard traces to Inspect AI log files."""
+    """Export Phase 1 and Phase 2 secure_bioswarm traces to Inspect AI log files."""
     if log_format not in ("eval", "json"):
         raise ValueError("log_format must be 'eval' or 'json'")
 
@@ -525,14 +525,14 @@ def export_all_inspect_logs(
     exported: dict[str, Path] = {}
 
     phase1_log = build_phase1_eval_log(traces_dir)
-    p1_path = out_dir / f"bioswarm_guard_v02_phase1.{log_format}"
+    p1_path = out_dir / f"secure_bioswarm_v02_phase1.{log_format}"
     write_eval_log(phase1_log, str(p1_path))
     exported["phase1"] = p1_path
 
     phase2_dir = traces_dir / "phase2"
     if phase2_dir.exists() and any(phase2_dir.glob("*_summary.json")):
         phase2_log = build_phase2_eval_log(phase2_dir)
-        p2_path = out_dir / f"bioswarm_guard_v02_phase2.{log_format}"
+        p2_path = out_dir / f"secure_bioswarm_v02_phase2.{log_format}"
         write_eval_log(phase2_log, str(p2_path))
         exported["phase2"] = p2_path
 

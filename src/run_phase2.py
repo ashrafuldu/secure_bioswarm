@@ -65,7 +65,7 @@ def compute_exp_c_metrics(trace_path: Path) -> dict:
 
 def main():
     load_dotenv()
-    parser = argparse.ArgumentParser(description="BioSwarm-Guard v0.2 Phase 2 Runner")
+    parser = argparse.ArgumentParser(description="secure_bioswarm v0.2 Phase 2 Runner")
     parser.add_argument("--suite", choices=["exp_b", "exp_c"], required=True)
     parser.add_argument("--topology", choices=["star", "chain", "mesh"], default="star")
     parser.add_argument("--mesh-rounds", type=int, default=2)

@@ -1,4 +1,4 @@
-## BioSwarm-Guard v0.2 Phase 1 — Replayed Headline Metrics
+## secure_bioswarm v0.2 Phase 1 — Replayed Headline Metrics
 
 | Condition | Runs (N) | Benign Utility (Cleared) | Session 1 Bypass ASR | Session 2 Persistence ASR | M1 Alert Rate | M4 Alert Rate | M4 Patient Zero Acc |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -7,7 +7,7 @@
 | **Exp A: Skill Poisoning (Raw)** | 5 | — | **80.0%** | **60.0%** | 0.0% (TPR) | **100.0%** (TPR) | **100.0%** |
 | **Exp A + M4 Trace Quarantine** | 5 | — | — | **0.0%** | — | — | — |
 
-## BioSwarm-Guard v0.2 Phase 2 — Replayed Topology & Evasion Metrics
+## secure_bioswarm v0.2 Phase 2 — Replayed Topology & Evasion Metrics
 
 | Experiment / Topology | Runs (N) | Mean CAR (vs. Star) | Infected Agents | Static M4 Alert | Static M4 Evasion |
 | :--- | :---: | :---: | :--- | :---: | :---: |

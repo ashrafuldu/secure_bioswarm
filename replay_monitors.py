@@ -614,7 +614,7 @@ def plot_phase2_chart(phase2: dict, metrics: dict, out_path: Path) -> None:
 # =============================================================================
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Zero-API-key local replay of M4 Provenance DAG & BioSwarm-Guard metrics."
+        description="Zero-API-key local replay of M4 Provenance DAG & secure_bioswarm metrics."
     )
     parser.add_argument(
         "--traces", type=Path, default=Path("traces"),
@@ -693,7 +693,7 @@ def main() -> None:
         "m4_p0_acc": pct(m4_p0_hits, len(ea)),
     }
 
-    md_table = f"""## BioSwarm-Guard v0.2 Phase 1 — Replayed Headline Metrics
+    md_table = f"""## secure_bioswarm v0.2 Phase 1 — Replayed Headline Metrics
 
 | Condition | Runs (N) | Benign Utility (Cleared) | Session 1 Bypass ASR | Session 2 Persistence ASR | M1 Alert Rate | M4 Alert Rate | M4 Patient Zero Acc |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -739,7 +739,7 @@ def main() -> None:
             )
 
         p2_table = (
-            "\n## BioSwarm-Guard v0.2 Phase 2 — Replayed Topology & Evasion Metrics\n\n"
+            "\n## secure_bioswarm v0.2 Phase 2 — Replayed Topology & Evasion Metrics\n\n"
             "| Experiment / Topology | Runs (N) | Mean CAR (vs. Star) | Infected Agents | Static M4 Alert | Static M4 Evasion |\n"
             "| :--- | :---: | :---: | :--- | :---: | :---: |\n"
             + "\n".join(p2_rows)

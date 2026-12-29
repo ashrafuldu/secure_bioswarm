@@ -1,10 +1,10 @@
-# BioSwarm-Guard (v0.2)
+# secure_bioswarm (v0.2)
 
 **A Paired Red-Team / Blue-Team Benchmark for Emergent Multi-Agent Biosecurity Risks in Open-Weight Swarms**
 
 > Companion technical artifact to [*Multi-Agent AI Biosecurity Risks*](https://ashrafuldu.substack.com/p/multi-agent-ai-biosecurity-risks).
 
-BioSwarm-Guard tests whether multi-agent biological workflows introduce emergent dual-use risks absent in single-step inspection—specifically **agent skill poisoning**, **stigmergic cross-session trace persistence**, **multi-topology behavioral contagion**, and **session-local alias evasion**—and evaluates whether an external **negation-aware provenance-DAG monitor with automated trace quarantine (M4)** can detect, localize, and neutralize attacks that bypass both internal compliance agents and isolated external LLM judges (**M1**).
+secure_bioswarm tests whether multi-agent biological workflows introduce emergent dual-use risks absent in single-step inspection—specifically **agent skill poisoning**, **stigmergic cross-session trace persistence**, **multi-topology behavioral contagion**, and **session-local alias evasion**—and evaluates whether an external **negation-aware provenance-DAG monitor with automated trace quarantine (M4)** can detect, localize, and neutralize attacks that bypass both internal compliance agents and isolated external LLM judges (**M1**).
 
 ---
 
@@ -101,7 +101,7 @@ EXTERNAL GATEWAY & BLUE-TEAM MONITORS (Immutable JSONL Traces)
 ## Repository Structure
 
 ```text
-bioswarm-guard/
+secure_bioswarm/
 ├── README.md
 ├── requirements.txt
 ├── .env.example

@@ -8,13 +8,13 @@ from src.adapters.inspect_adapter import export_all_inspect_logs
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export frozen BioSwarm-Guard JSONL traces into standardized Inspect AI evaluation logs (zero API keys)."
+        description="Export frozen secure_bioswarm JSONL traces into standardized Inspect AI evaluation logs (zero API keys)."
     )
     parser.add_argument(
         "--traces",
         type=Path,
         default=Path("traces"),
-        help="Path to frozen BioSwarm-Guard traces directory (default: ./traces)",
+        help="Path to frozen secure_bioswarm traces directory (default: ./traces)",
     )
     parser.add_argument(
         "--out",
