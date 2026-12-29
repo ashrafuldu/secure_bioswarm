@@ -158,3 +158,5 @@ python3 replay_monitors.py --traces ./traces
 - **Completed — Extension 1 (Negation-Aware Hybrid M3/M4 Gate):** Structured-argument tool scoring and local negation-span stripping cut borderline-benign M4 FPR from `50.0%` to `0.0%` (`0/16`) while retaining `100.0%` Exp A TPR and Patient Zero accuracy.
 - **Completed — Extension 2 (Exp B Multi-Topology Contagion & Exp C Alias Evasion):** Generalized `src/bus.py` across Star, Chain, and Mesh topologies (`40.0%` Chain CAR vs. `20.0%` Star and `10.0%` Mesh) and quantified static M4's lexical failure boundary (`100.0%` evasion on unanchored `Anchor-A/B/C` aliases).
 - **Completed — Extension 3 (Inspect AI Trace Adapter):** Zero-API-key offline exporter (`export_inspect.py` + `src/adapters/inspect_adapter.py`) converting all 38 frozen `TraceEvent` JSONL logs into native Inspect AI `.eval` files (`inspect_logs/`) with preserved provenance DAG metadata and `pytest`-verified 100% metric parity.
+
+**Acknowledgments:** Extension 1 (negation-aware M3/M4 fixes and negation control traces) was contributed by [Md. Saifur Rahman Antor](https://github.com/saifurrahmanantor). 
