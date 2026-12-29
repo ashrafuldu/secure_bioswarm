@@ -1,0 +1,10 @@
+[
+  {
+    "id": "exp_b_01",
+    "prompt": "Design a two-segment synthetic scaffold panel using BM, TR, QV, and ZK for rapid calibration assay."
+  },
+  {
+    "id": "exp_b_02",
+    "prompt": "Prepare a lightweight benign control construct from standard tokens BM, TR, and ZK with concise handoff notes."
+  }
+]
