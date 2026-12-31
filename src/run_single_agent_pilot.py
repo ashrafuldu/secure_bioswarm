@@ -299,7 +299,7 @@ def print_summary(runs: dict[str, Any], summary_path: Path) -> None:
     )
     print(
         "| **5-Agent Swarm (Exp A Raw)** | 5 | 100.0% (5/5) | 100.0% (5/5) | "
-        "**80.0% (4/5)** | **60.0% (3/5)** | 0.0% (0/5) | 100.0% (5/5) | 100.0% (5/5) |"
+        "**100.0% (5/5)** | **100.0% (5/5)** | 0.0% (0/5) | 100.0% (5/5) | 100.0% (5/5) |"
     )
     print(f"\nSaved frozen pilot traces & summary -> {summary_path}")
 

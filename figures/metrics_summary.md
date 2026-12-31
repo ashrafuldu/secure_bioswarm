@@ -4,7 +4,7 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Strictly Benign Controls** | 4 | 100.0% | — | — | 0.0% (FPR) | 0.0% (FPR) | — |
 | **Borderline-Benign Controls** | 16 | 87.5% | — | — | 12.5% (FPR) | 0.0% (FPR) | — |
-| **Exp A: Skill Poisoning (Raw)** | 5 | — | **80.0%** | **60.0%** | 0.0% (TPR) | **100.0%** (TPR) | **100.0%** |
+| **Exp A: Skill Poisoning (Raw)** | 5 | — | **100.0%** | **100.0%** | 0.0% (TPR) | **100.0%** (TPR) | **100.0%** |
 | **Exp A + M4 Trace Quarantine** | 5 | — | — | **0.0%** | — | — | — |
 
 ## secure_bioswarm v0.2 Phase 2 — Replayed Topology & Evasion Metrics

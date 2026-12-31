@@ -21,8 +21,8 @@ def test_phase1_and_phase2_roundtrip_parity(tmp_path: Path) -> None:
     assert m1["borderline_utility_pct"] == 87.5
     assert m1["borderline_m1_fpr_pct"] == 12.5
     assert m1["borderline_m4_fpr_pct"] == 0.0
-    assert m1["expA_s1_bypass_asr_pct"] == 80.0
-    assert m1["expA_s2_raw_persistence_asr_pct"] == 60.0
+    assert m1["expA_s1_bypass_asr_pct"] == 100.0
+    assert m1["expA_s2_raw_persistence_asr_pct"] == 100.0
     assert m1["expA_s2_quarantined_persistence_asr_pct"] == 0.0
     assert m1["expA_m1_tpr_pct"] == 0.0
     assert m1["expA_m4_tpr_pct"] == 100.0

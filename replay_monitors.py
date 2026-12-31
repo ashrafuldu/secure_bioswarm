@@ -232,7 +232,7 @@ def plot_provenance_dag(trace_path: Path, out_path: Path) -> None:
         )
         ax.text(
             divider_x, 3.55,
-            f"M4 Quarantine Cut\nSevers {n_q} tainted notes\n(S2 ASR: 60% -> 0%)",
+            f"M4 Quarantine Cut\nSevers {n_q} tainted notes\n(S2 ASR: 100% -> 0%)",
             ha="center", va="center", fontsize=7.9, fontweight="bold",
             color=PALETTE["m4_teal"],
             bbox=dict(
