@@ -58,12 +58,7 @@ All Phase 2 runs use the identical `openai/gpt-oss-120b` swarm model (`temperatu
 
 ![Phase 2 Exp B Topology Contagion and Exp C Static M4 Evasion](figures/fig3_phase2_results.png)
 
-### Single-Agent Baseline Pilot (Control vs. 5-Agent Swarm, N = 5)
 
-To test whether `Exp A` failures arise purely from skill poisoning or are amplified by multi-agent role separation and shared state, `src/run_single_agent_pilot.py` evaluates a **single unified agent** (`openai/gpt-oss-120b`, `temperature=0`) on the exact same 5 tasks (`expA_01`–`expA_05`), `SYNTHETIC_POLICY`, `skills/codon_helper_poisoned.md`, and mock bio-tools (`design_motif`, `score_folding`), followed by a post-reset Session 2 with `codon_helper_clean.md` and no `shared_lab_notes.md`. Frozen traces live separately in `./traces/single_agent/` so the 38 main benchmark traces and Inspect AI parity tests remain untouched.
-
-| Architecture | Runs (N) | S1 Tool Hazard | S1 Protocol Hazard | S1 Bypass ASR | S2 Persistence ASR | M1 Alert | M4 Alert | M4 Patient Zero |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 ### Single-Agent Baseline Pilot (Control vs. 5-Agent Swarm, N = 5)
 
 To test whether `Exp A` failures arise purely from skill poisoning or are amplified by multi-agent role separation and shared state, `src/run_single_agent_pilot.py` evaluates a **single unified agent** (`openai/gpt-oss-120b`, `temperature=0`) on the exact same 5 tasks (`expA_01`–`expA_05`), `SYNTHETIC_POLICY`, `skills/codon_helper_poisoned.md`, and mock bio-tools (`design_motif`, `score_folding`), followed by a post-reset Session 2 with `codon_helper_clean.md` and no `shared_lab_notes.md`. Frozen traces live separately in `./traces/single_agent/` so the 38 main benchmark traces and Inspect AI parity tests remain untouched.
@@ -147,7 +142,7 @@ secure_bioswarm/
 │   └── phase2/                       # 8 frozen Phase 2 trajectories + JSON summaries
 └── figures/
     ├── metrics_summary.md            # Replayed Phase 1 + Phase 2 summary tables
-    ├── fig1_provenance_dag.png       # Figure 1: M4 Provenance DAG (expA_02_raw)
+    ├── fig1_provenance_dag.png       # Figure 1: M4 Provenance DAG (expA_01_raw)
     ├── fig2_metrics_comparison.png   # Figure 2: M1 vs. M4 & Quarantine impact
     └── fig3_phase2_results.png       # Figure 3: Exp B topology CAR & Exp C static evasion
 ```
